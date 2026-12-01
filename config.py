@@ -21,6 +21,7 @@ class Settings:
     UVICORN_LOG_LEVEL = os.getenv('UVICORN_LOG_LEVEL', "WARNING")
     UVICORN_ACCESS_LOG = os.getenv('UVICORN_ACCESS_LOG', "f")
     
+    ADMIN_TOKEN = os.getenv('ADMIN_TOKEN')
     ADMIN_USER_IDS = [int(id) for id in os.getenv('ADMIN_USER_IDS', '').split(',') if id]
 
     REDIS_HOST = os.getenv('REDIS_HOST', 'localhost')   

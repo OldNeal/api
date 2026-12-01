@@ -5,6 +5,7 @@ class LogPaths:
     base = logs / PurePath('base/')
 
     categories = {
+        'logs': logs,
         'base':base
     }
 

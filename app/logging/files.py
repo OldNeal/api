@@ -1,39 +1,57 @@
 from pathlib import Path
-from app.exception.logs import DontExistCategoryException, DontHavePermissionException, DontLogFileException
+
+from fastapi import HTTPException
+
 from app.logging.paths import LogPaths
 
+
 class LogFiles:
-    @classmethod
-    def get_by_name(cls, category: str, name: str):
-        base = LogPaths.get(category)
-        if base is None:
-            raise DontExistCategoryException(all_categories=list(cls.categories.keys()))
-        base = Path(base)
+    @staticmethod
+    def get_by_name(category: str, name: str) -> Path:
+        location = LogPaths.get(category)
+        if location is None:
+            raise HTTPException(status_code=404, detail='Категория логов не найдена')
 
-        if not name or "/" in name or "\\" in name or name in (".", ".."):
-            raise DontHavePermissionException()
-        
-        file = (Path(base / Path(name)))
+        if not name or any(char in name for char in ('/', '\\', ':', '\x00')):
+            raise HTTPException(status_code=404, detail='Файл лога не найден')
 
-        if not file.is_relative_to(base):
-            raise DontHavePermissionException()
-
-        if file.suffix.lower() != '.log':
-            raise DontLogFileException()
-        
-        if not file.is_file():
-            raise DontLogFileException()
-        
+        root = Path(LogPaths.logs).resolve()
+        directory = root / location.relative_to(LogPaths.logs)
+        file = directory / name
+        if (
+            file.suffix.lower() != '.log'
+            or directory.resolve() != directory
+            or file.is_symlink()
+            or not file.is_file()
+        ):
+            raise HTTPException(status_code=404, detail='Файл лога не найден')
         return file
 
     @classmethod
-    def get_by_mask(cls, mask_type: str):
-        return [file for file in Path(LogPaths.logs).rglob('*.log') if file.name.split('_', maxsplit=1)[0] == mask_type]
+    def get_by_mask(cls, mask_type: str) -> list[Path]:
+        return [
+            file for file in cls.get_all()
+            if file.name.split('_', maxsplit=1)[0] == mask_type
+        ]
 
     @classmethod
-    def get_by_type(cls, type: str):
-        return [file for file in Path(LogPaths.get(type)).glob('*.log')]
+    def get_by_type(cls, category: str) -> list[Path]:
+        directory = LogPaths.get(category)
+        if directory is None:
+            raise HTTPException(status_code=404, detail='Категория логов не найдена')
+
+        directory = Path(directory)
+        if directory.resolve() != Path(LogPaths.logs).resolve() / directory.relative_to(LogPaths.logs):
+            return []
+
+        if not directory.is_dir():
+            return []
+
+        return sorted(
+            file for file in directory.iterdir()
+            if file.suffix.lower() == '.log' and not file.is_symlink() and file.is_file()
+        )
 
     @classmethod
-    def get_all(cls):
-        return [file for file in Path(LogPaths.logs).rglob('*.log')]
+    def get_all(cls) -> list[Path]:
+        return [file for category in LogPaths.categories for file in cls.get_by_type(category)]

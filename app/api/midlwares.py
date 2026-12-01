@@ -13,7 +13,7 @@ class LogMidlware(BaseHTTPMiddleware):
         try:
             payload = await request.json()
             body = QueryBody(**payload)
-            context = {'token':body.token} | context | {'is_admin':body.is_admin}
+            context = context | {'is_admin':body.is_admin}
         except JSONDecodeError:
             pass
         with botlog.logger.contextualize(**context):
