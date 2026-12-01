@@ -8,3 +8,5 @@ starlette==1.8.0
 uvicorn==0.54.0
 asyncpg==0.30.0
 redis==8.1.0
+clientele==2.3.0
+httpx2==2.13.1
