@@ -12,7 +12,7 @@ class Settings:
     VERSION = os.getenv('VERSION')  
     DOCS = os.getenv('DOCS', 'f')   
    
-    CORE_URL = os.getenv('core_url')
+    CORE_URL = os.getenv('CORE_URL')
 
     APP = os.getenv('APP', 'run:app')   
     HOST = os.getenv('HOST', '0.0.0.0')  
