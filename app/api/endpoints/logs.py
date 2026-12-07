@@ -5,6 +5,7 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import ValidationError
+from starlette.background import BackgroundTask
 
 from app.api.depends.admin import require_admin_token
 from app.core.schemas import AnswerLogFileNames
@@ -18,7 +19,14 @@ logs_router = APIRouter(
     dependencies=[Depends(require_admin_token)],
     responses=get_exception_codes(types=['logs']) | {404: {'description': 'Категория или файл не найдены'}},
 )
-file_response = {200: {'content': {'text/plain': {'schema': {'type': 'string'}}, 'application/zip': {}}}}
+file_response = {
+    200: {
+        'content': {
+            'text/plain': {'schema': {'type': 'string'}},
+            'application/zip': {'schema': {'type': 'string', 'format': 'binary'}},
+        },
+    },
+}
 core_unavailable = {502: {'description': 'Core не вернул логи'}}
 no_store = {'Cache-Control': 'no-store'}
 
@@ -46,6 +54,10 @@ def check_core_response(response: httpx.Response) -> None:
         raise HTTPException(status_code=502, detail='Core не вернул логи')
 
 
+def log_media_type(file_name: str) -> str:
+    return 'application/zip' if file_name.lower().endswith('.log.zip') else 'text/plain'
+
+
 @logs_router.get('/api/file/names', response_model=AnswerLogFileNames)
 def api_logs_file_names(
     response: Response,
@@ -65,8 +77,7 @@ def api_logs_file_names(
 @logs_router.get('/api/file/get/{category}/{file_name}', response_class=FileResponse, responses=file_response)
 def api_logs_file_get(category: str, file_name: str):
     file = LogFiles.get_by_name(category, file_name)
-    media_type = 'application/zip' if file.suffix.lower() == '.zip' else 'text/plain'
-    return FileResponse(file, filename=file.name, media_type=media_type, headers=no_store)
+    return FileResponse(file, filename=file.name, media_type=log_media_type(file.name), headers=no_store)
 
 
 @logs_router.get('/core/file/names', response_model=AnswerLogFileNames, responses=core_unavailable)
@@ -99,15 +110,22 @@ async def core_logs_file_get(category: str, file_name: str, client: CoreLogsClie
     path = f'/logs/file/get/{quote(category, safe="")}/{quote(file_name, safe="")}'
     try:
         upstream = await client.send(client.build_request('GET', path), stream=True)
-        check_core_response(upstream)
     except (httpx.RequestError, httpx.InvalidURL):
         raise HTTPException(status_code=502, detail='Core не вернул логи') from None
+    try:
+        check_core_response(upstream)
+    except HTTPException:
+        await upstream.aclose()
+        raise
 
     headers = no_store.copy()
-    if disposition := upstream.headers.get('Content-Disposition'):
-        headers['Content-Disposition'] = disposition
+    for name in ('Content-Disposition', 'Content-Length', 'Content-Encoding'):
+        if name in upstream.headers:
+            headers[name] = upstream.headers[name]
+
     return StreamingResponse(
-        upstream.aiter_bytes(),
-        media_type=upstream.headers.get('Content-Type', 'text/plain'),
+        upstream.aiter_raw(),
+        media_type=log_media_type(file_name),
         headers=headers,
+        background=BackgroundTask(upstream.aclose),
     )

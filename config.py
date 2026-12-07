@@ -18,6 +18,7 @@ class Settings:
     HOST = os.getenv('HOST', '0.0.0.0')  
     PORT = int(os.getenv('PORT', 8080)) 
     RELOAD = os.getenv('RELOAD', 'f')  
+    LOG_LEVEL = os.getenv('LOG_LEVEL', 'DEBUG')
     UVICORN_LOG_LEVEL = os.getenv('UVICORN_LOG_LEVEL', "WARNING")
     UVICORN_ACCESS_LOG = os.getenv('UVICORN_ACCESS_LOG', "f")
     

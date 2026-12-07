@@ -3,8 +3,9 @@ from functools import partial, wraps
 from datetime import time
 from pathlib import Path
 import time as clock
-from typing import Literal
+
 from app.logging.paths import LogPaths
+from config import settings
 
 LOG_ROTATION_BYTES = 10_000_000
 
@@ -47,8 +48,8 @@ def only_levels(*names: str):
 
 
 class BotLog:
-    def __init__(self, terminal_level: Literal['trace', 'debug', 'info', 'success', 'warning', 'error', 'critical'] = 'debug'):
-        self.terminal_level = terminal_level.upper()
+    def __init__(self, terminal_level: str = 'DEBUG'):
+        self.terminal_level = terminal_level.strip().upper()
         self.loguru = loguru
         self.logger = self.loguru.logger
         self.log_format = """{level.icon}  | <green>{time:YYYY-MM-DD HH:mm:ss}</green> | <level>{level}</level> | <cyan>{message}</cyan> | <blue>[{extra}]</blue>"""
@@ -72,7 +73,7 @@ class BotLog:
             self.file_handler(LogPaths.base, name, level, level_filter, days)
             for name, level, level_filter, days in (
                 ('api', 'DEBUG', at_least(debug_level), 7),
-                ('query', 'QUERY', only_levels('QUERY'), 7),
+                ('query', 'QUERY', only_levels('QUERY'), 30),
                 ('warning', 'WARNING', only_levels('WARNING'), 30),
                 ('error', 'ERROR', only_levels('ERROR', 'CRITICAL'), 30),
                 ('trace', 'TRACE', only_levels('TRACE'), 3),
@@ -174,7 +175,7 @@ class BotLog:
     def stop(self, **kwargs):
         self.logger.log('API STOP', f'API останавливается', **kwargs)
         
-botlog = BotLog()
+botlog = BotLog(terminal_level=settings.LOG_LEVEL)
 log = botlog.logger
 
 class BotLogger(BotLog):
