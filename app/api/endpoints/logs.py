@@ -18,7 +18,7 @@ logs_router = APIRouter(
     dependencies=[Depends(require_admin_token)],
     responses=get_exception_codes(types=['logs']) | {404: {'description': 'Категория или файл не найдены'}},
 )
-file_response = {200: {'content': {'text/plain': {'schema': {'type': 'string'}}}}}
+file_response = {200: {'content': {'text/plain': {'schema': {'type': 'string'}}, 'application/zip': {}}}}
 core_unavailable = {502: {'description': 'Core не вернул логи'}}
 no_store = {'Cache-Control': 'no-store'}
 
@@ -65,7 +65,8 @@ def api_logs_file_names(
 @logs_router.get('/api/file/get/{category}/{file_name}', response_class=FileResponse, responses=file_response)
 def api_logs_file_get(category: str, file_name: str):
     file = LogFiles.get_by_name(category, file_name)
-    return FileResponse(file, filename=file.name, media_type='text/plain', headers=no_store)
+    media_type = 'application/zip' if file.suffix.lower() == '.zip' else 'text/plain'
+    return FileResponse(file, filename=file.name, media_type=media_type, headers=no_store)
 
 
 @logs_router.get('/core/file/names', response_model=AnswerLogFileNames, responses=core_unavailable)
@@ -105,4 +106,8 @@ async def core_logs_file_get(category: str, file_name: str, client: CoreLogsClie
     headers = no_store.copy()
     if disposition := upstream.headers.get('Content-Disposition'):
         headers['Content-Disposition'] = disposition
-    return StreamingResponse(upstream.aiter_bytes(), media_type='text/plain', headers=headers)
+    return StreamingResponse(
+        upstream.aiter_bytes(),
+        media_type=upstream.headers.get('Content-Type', 'text/plain'),
+        headers=headers,
+    )

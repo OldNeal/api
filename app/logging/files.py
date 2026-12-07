@@ -19,7 +19,7 @@ class LogFiles:
         directory = root / location.relative_to(LogPaths.logs)
         file = directory / name
         if (
-            file.suffix.lower() != '.log'
+            not file.name.lower().endswith(('.log', '.log.zip'))
             or directory.resolve() != directory
             or file.is_symlink()
             or not file.is_file()
@@ -29,10 +29,8 @@ class LogFiles:
 
     @classmethod
     def get_by_mask(cls, mask_type: str) -> list[Path]:
-        return [
-            file for file in cls.get_all()
-            if file.name.split('_', maxsplit=1)[0] == mask_type
-        ]
+        prefixes = (f'{mask_type}_', f'{mask_type}.')
+        return [file for file in cls.get_all() if file.name.startswith(prefixes)]
 
     @classmethod
     def get_by_type(cls, category: str) -> list[Path]:
@@ -49,7 +47,9 @@ class LogFiles:
 
         return sorted(
             file for file in directory.iterdir()
-            if file.suffix.lower() == '.log' and not file.is_symlink() and file.is_file()
+            if file.name.lower().endswith(('.log', '.log.zip'))
+            and not file.is_symlink()
+            and file.is_file()
         )
 
     @classmethod
