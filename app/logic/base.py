@@ -6,6 +6,26 @@ from app.exception.base import CoreTimeoutError, TokenDontFind
 from app.logic.utils import class_decor, BaseExceptionResponse
 from app.redis.store import store
 
+class CoreClientForRequest:
+    """Apply request-specific headers without mutating the shared client."""
+
+    def __init__(self, request_id=None):
+        self.headers = {'platform': 'api'}
+        if request_id is not None:
+            self.headers['request_id'] = request_id
+
+    def __getattr__(self, name):
+        target = getattr(client, name)
+        if not callable(target):
+            return target
+
+        async def call(*args, **kwargs):
+            kwargs['headers'] = self.headers | kwargs.get('headers', {})
+            return await target(*args, **kwargs)
+
+        return call
+
+
 @class_decor
 class BaseLogic:
     client = client
@@ -15,11 +35,7 @@ class BaseLogic:
     def __init__(self, token: str | None = None, **kwargs):
         self.token = token
         self.kwargs = kwargs
-        self.client.client.config.headers =  self.client.client.config.headers | {
-            'request_id':self.request_id, 
-            'platform':'api'
-            }
-        self.client.client.config.timeout = 10
+        self.client = CoreClientForRequest(self.request_id)
 
     @property
     async def user_id(self):
@@ -52,11 +68,7 @@ class BaseLogic:
     async def test_core_connect(cls, logged: bool = True, is_raise: bool = False):
         try:
             start = datetime.now()
-            cls.client.client.config.headers = {
-                'platform':'api'
-                }
-            cls.client.client.config.timeout = 10
-            response = await cls.client.main()
+            response = await CoreClientForRequest().main()
             if response:
                 end = datetime.now()
                 result = f'{int((end - start).total_seconds()*1000)}'

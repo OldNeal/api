@@ -30,7 +30,7 @@ class Config(clientele_api.BaseConfig):
 
     base_url: str = settings.CORE_URL
     headers: dict[str, str] = Field(default_factory=dict)
-    timeout: float | None = 5.0
+    timeout: float | None = 10.0
     follow_redirects: bool = False
     verify: bool | str = True
     http2: bool = False

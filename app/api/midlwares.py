@@ -1,5 +1,6 @@
 from fastapi import Request
 from json import JSONDecodeError
+from pydantic import ValidationError
 from starlette.middleware.base import BaseHTTPMiddleware
 from app.validate.api.base import QueryBody
 from app.logging.base import botlog
@@ -12,9 +13,9 @@ class LogMidlware(BaseHTTPMiddleware):
         request.state.request_id = request_id
         try:
             payload = await request.json()
-            body = QueryBody(**payload)
+            body = QueryBody.model_validate(payload)
             context = context | {'is_admin':body.is_admin}
-        except JSONDecodeError:
+        except (JSONDecodeError, UnicodeDecodeError, ValidationError):
             pass
         with botlog.logger.contextualize(**context):
             with botlog.logger.catch(reraise=True):
