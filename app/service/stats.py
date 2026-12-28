@@ -7,4 +7,6 @@ class StatsService(BaseService):
 
     async def all(self):
         return await self.logic.all()
-    
+
+    async def sequence_beyonders(self, sequence: int, page: int, per_page: int):
+        return await self.logic.sequence_beyonders(sequence, page, per_page)

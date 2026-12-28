@@ -104,6 +104,12 @@ class AnswerBeyonderInfo(pydantic.BaseModel):
     for_buttons: typing.Optional[typing.Union["ForButtons", None]] = None
 
 
+class AnswerSequenceBeyonders(pydantic.BaseModel):
+    beyonders: list["AnswerBeyonderInfo"]
+    count: int
+    page: "Page"
+
+
 class AnswerBeyonderList(pydantic.BaseModel):
     path: "AnswerPathInfo"
     ga: typing.Optional[typing.Union["AnswerBeyonderInfo", None]] = None

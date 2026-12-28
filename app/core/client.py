@@ -793,6 +793,23 @@ async def stats_all(result: schemas.AnswerAllStats | schemas.BaseExceptionRespon
 
 
 
+@client.get("/stats/beyonders/{sequence}", response_map={
+    200: schemas.AnswerSequenceBeyonders,
+    400: schemas.BaseExceptionResponse,
+    403: schemas.BaseExceptionResponse,
+    432: schemas.BaseExceptionResponse,
+    475: schemas.BaseExceptionResponse,
+    500: schemas.BaseExceptionResponse,
+})
+async def stats_sequence_beyonders(
+    result: schemas.AnswerSequenceBeyonders | schemas.BaseExceptionResponse,
+    sequence: int,
+    page: int = 0,
+    per_page: int = 5,
+) -> schemas.AnswerSequenceBeyonders | schemas.BaseExceptionResponse:
+    return result
+
+
 @client.get("/logs/file/get/{category}/{file_name}", response_map={200: schemas.LogsFileGet200Response, 403: schemas.BaseExceptionResponse, 422: schemas.HTTPValidationError, 432: schemas.BaseExceptionResponse, 500: schemas.BaseExceptionResponse})
 
 async def logs_file_get(result: schemas.BaseExceptionResponse | schemas.HTTPValidationError | schemas.LogsFileGet200Response, category: typing.Any, file_name: typing.Any) -> schemas.BaseExceptionResponse | schemas.HTTPValidationError | schemas.LogsFileGet200Response:
